@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from app import db
-from app.models import TimeEntry, User
+from app.models import Role, TimeEntry, User
 from app.models.time_entry_approval import ApprovalPolicy, ApprovalStatus, TimeEntryApproval
 
 logger = logging.getLogger(__name__)
@@ -217,7 +217,15 @@ class TimeApprovalService:
             return [project.manager_id]
 
         # Fallback to admins
-        admins = User.query.filter_by(is_admin=True).all()
+        # ``is_admin`` is a Python property, not a mapped database column, so
+        # filter_by(is_admin=True) does not reliably find administrator rows.
+        # Query the legacy role and normalized role assignment explicitly.
+        admins = (
+            User.query.filter(User.is_active.is_(True))
+            .filter(db.or_(User.role == "admin", User.roles.any(Role.name.in_(["admin", "super_admin"]))))
+            .order_by(User.id)
+            .all()
+        )
         return [admin.id for admin in admins]
 
     def _get_all_approver_ids(self, user_id: int) -> List[int]:
