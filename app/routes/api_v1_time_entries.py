@@ -438,7 +438,7 @@ def update_time_entry(entry_id):
     )
 
     if not result.get("success"):
-        if result.get("error") in ("conflict", "time_entry_invoiced"):
+        if result.get("error") in ("conflict", "time_entry_invoiced", "approved_entry_locked"):
             return error_response(
                 result.get("message", "Conflict"),
                 error_code=result.get("error"),
@@ -505,8 +505,8 @@ def delete_time_entry(entry_id):
         reason=reason,
     )
     if not result.get("success"):
-        if result.get("error") == "time_entry_invoiced":
-            return error_response(result.get("message"), error_code="time_entry_invoiced", status_code=409)
+        if result.get("error") in ("time_entry_invoiced", "approved_entry_locked"):
+            return error_response(result.get("message"), error_code=result.get("error"), status_code=409)
         return error_response(
             result.get("message", "Could not delete time entry"),
             status_code=400,

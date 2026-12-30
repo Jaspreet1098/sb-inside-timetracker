@@ -794,6 +794,21 @@ class TimeTrackingService:
         if not entry:
             return {"success": False, "message": "Time entry not found", "error": "not_found"}
 
+        # An approved time entry is immutable for ordinary users. An admin may
+        # correct it only with an explicit reason, which is recorded by the
+        # existing audit path below.
+        from app.models.time_entry_approval import ApprovalStatus, TimeEntryApproval
+
+        approved = TimeEntryApproval.query.filter_by(
+            time_entry_id=entry_id, status=ApprovalStatus.APPROVED
+        ).first()
+        if approved and (not is_admin or not (reason or "").strip()):
+            return {
+                "success": False,
+                "message": "Approved time entries are locked. An administrator correction requires a reason.",
+                "error": "approved_entry_locked",
+            }
+
         # Check permissions
         if not is_admin and entry.user_id != user_id:
             return {"success": False, "message": "Access denied", "error": "access_denied"}
@@ -1021,6 +1036,17 @@ class TimeTrackingService:
 
         if not entry:
             return {"success": False, "message": "Time entry not found", "error": "not_found"}
+
+        from app.models.time_entry_approval import ApprovalStatus, TimeEntryApproval
+
+        if TimeEntryApproval.query.filter_by(
+            time_entry_id=entry_id, status=ApprovalStatus.APPROVED
+        ).first():
+            return {
+                "success": False,
+                "message": "Approved time entries cannot be deleted. Use an audited administrative correction.",
+                "error": "approved_entry_locked",
+            }
 
         # Check permissions
         if not is_admin and entry.user_id != user_id:
